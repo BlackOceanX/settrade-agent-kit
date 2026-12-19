@@ -83,9 +83,9 @@ pin = ""
 
 ใน demo ให้ใช้ credentials สำหรับ Sandbox และ broker_id เป็น SANDBOX หรือ 098 ส่วน live ต้องใช้ broker_id ตัวเลข 3 หลักที่โบรกเกอร์กำหนด ระบุ account number เฉพาะตลาดที่เปิดใช้ PIN เก็บในเครื่องเพื่อให้ MCP ส่งคำสั่งได้โดยไม่ส่ง PIN กลับไปที่ client
 
-## Quick Start: Grok Bot ผ่าน stdio
+## Quick Start: Grok Bot และ Grok Build ผ่าน stdio
 
-ติดตั้งแพ็กเกจและ config บนเครื่องเดียวกับที่ Grok ใช้เปิด stdio process แล้วเพิ่ม server ใน MCP configuration ของ Grok:
+ติดตั้งแพ็กเกจและ config ใน runtime เดียวกับที่เปิด stdio process ตัวอย่าง TOML นี้ใช้กับ Grok Build Terminal UI (`~/.grok/config.toml`) และ MCP host ที่ใช้ schema เดียวกัน:
 
 ~~~toml
 [mcp_servers.settrade]
@@ -102,11 +102,17 @@ command = "settrade-mcp"
 args = ["--profile", "demo", "--modules", "market,equity,derivatives,account", "--read-only"]
 ~~~
 
-Grok จะเริ่ม process เมื่อเชื่อมต่อ MCP แล้วสื่อสารผ่าน stdin/stdout โดยตรง ไม่มี URL หรือ Authorization Header สำหรับ stdio เมื่อแก้โค้ดหรือ config ให้ restart หรือ reconnect MCP เพื่อโหลดค่าใหม่
+Grok Build จะเริ่ม process เมื่อเชื่อมต่อ MCP แล้วสื่อสารผ่าน stdin/stdout โดยตรง ไม่มี URL หรือ Authorization Header สำหรับ stdio เมื่อแก้โค้ดหรือ config ให้ restart หรือ reconnect MCP เพื่อโหลดค่าใหม่
 
-สำหรับ Grok Bot ที่รัน MCP บนเครื่อง cloud ต้องติดตั้งแพ็กเกจและ config ใน runtime นั้นด้วย ไฟล์ ~/.settrade/config.toml บน laptop จะไม่ถูกส่งไปให้อัตโนมัติ อย่าใส่ credentials ใน mcp config, command line arguments หรือข้อความสนทนา
+Grok Bot รองรับ local stdio process บน Bot cloud computer ให้เพิ่ม local stdio server ใน MCP configuration ของ Bot และติดตั้งแพ็กเกจพร้อมไฟล์ `~/.settrade/config.toml` ใน runtime นั้นด้วย ไฟล์ config บน laptop จะไม่ถูกส่งไปให้อัตโนมัติ รูปแบบการเริ่ม process ยังคงเป็น `settrade-mcp --profile demo --modules all --read-only`; อย่าใส่ credentials ใน MCP config, command line arguments หรือข้อความสนทนา ดูรายละเอียด transport ที่ [เอกสาร Grok Bot MCP](https://docs.grok.com/grok-bot/mcp)
 
 เมื่อเชื่อมต่อสำเร็จ เครื่องมืออ่านข้อมูลจะปรากฏตาม modules ที่เลือก หากใช้ --read-only จะไม่มี place_equity_order, cancel_equity_order, place_derivatives_order หรือ cancel_derivatives_order ใน tool list
+
+## MCP clients ที่รองรับ
+
+ตัว server ใช้ standard MCP stdio จึงเชื่อมต่อได้กับ Grok Bot, Grok Build, Claude Code, Claude Desktop, Codex, Cursor, VS Code + Copilot, Hermes Agent, OpenClaw, Gemini CLI, Zed, Cline และ Continue ซึ่งเอกสารของ host เหล่านี้ระบุการรองรับ local/stdio MCP หรือใช้ config รูปแบบมาตรฐานร่วมกัน รายละเอียดคำสั่งและไฟล์ config ของแต่ละ host อยู่ใน [คู่มือ Client Compatibility](docs/CLIENT_COMPATIBILITY.md)
+
+stdio จะเริ่ม process บนเครื่องหรือ runtime ที่เปิด host อยู่ ต้องติดตั้งแพ็กเกจและวาง `~/.settrade/config.toml` ที่ runtime เดียวกันด้วย Grok Build แยกจาก Grok Bot ส่วน ChatGPT Web ไม่ได้อ่าน `~/.codex/config.toml` ในเครื่องโดยอัตโนมัติ
 
 ## เริ่ม MCP ด้วย CLI
 
@@ -209,6 +215,19 @@ SDK HTTP request มี connect timeout 3.05 วินาทีและ read ti
 - เวอร์ชันใน `pyproject.toml` ต้องตรงกับ tag เช่น `0.1.0` ใช้ tag `v0.1.0`
 - Release แรกเป็น pre-release เพราะการตรวจใน CI ไม่ได้เชื่อมต่อหรือส่งคำสั่งไปยังบัญชี Settrade จริง
 
+## Security และคุณภาพ
+
+- GitHub Actions CI build package, ตรวจ dependency consistency และ compile source โดยไม่ใช้ credentials
+- Dependency Review ตรวจ dependency ที่เปลี่ยนใน pull request และ fail เมื่อพบช่องโหว่ระดับ High ขึ้นไป
+- Dependency graph, Dependabot alerts และ Dependabot security updates เปิดใช้แล้ว; Dependabot ตรวจ Python packages และ GitHub Actions รายสัปดาห์ และสร้าง PR เมื่อพบ patch สำหรับ dependency ที่มีช่องโหว่
+- CodeQL ใช้ default setup ของ GitHub สแกน Python และ GitHub Actions บน public repository
+- เปิด GitHub secret scanning และ private vulnerability reporting สำหรับ public repository แล้ว
+- [SECURITY.md](SECURITY.md) ระบุวิธีรายงานช่องโหว่; ห้ามใส่ credentials, PIN หรือข้อมูลบัญชีใน issue สาธารณะ
+- ตัวเลือก AI Scan และ Agentic Autofix ใน GitHub settings ใช้ AI credits จึงไม่ได้เปิดเป็นค่าเริ่มต้น
+- ไม่เปิด repository-level push protection เพราะ GitHub ระบุว่าต้องใช้ GitHub Secret Protection ซึ่งเป็นฟีเจอร์แบบมีค่าใช้จ่าย
+
+ตรวจสอบและเปลี่ยนสถานะการป้องกันของ repository ได้ที่ [GitHub Security and analysis settings](https://github.com/BlackOceanX/settrade-agent-kit/settings/security_analysis) ฟีเจอร์ที่ต้องใช้ GitHub Advanced Security/Secret Protection แบบชำระเงินจะไม่เปิดใช้
+
 ## โครงสร้าง
 
 ~~~text
@@ -226,3 +245,4 @@ examples/                   Example local config
 - [Settrade SDK v2 package](https://pypi.org/project/settrade-v2/)
 - [Official MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk)
 - [Grok Bot MCP support](https://docs.grok.com/grok-bot/mcp)
+- [Supported MCP clients and setup examples](docs/CLIENT_COMPATIBILITY.md)

@@ -1,0 +1,26 @@
+---
+name: settrade-equity
+description: Read an equity portfolio and orders or submit and cancel equity orders through Settrade MCP.
+---
+
+# Settrade equity
+
+Read account information with get_equity_orders and get_equity_portfolio. The app secret and PIN stay in the local config and are never MCP tool arguments.
+
+## Order workflow
+
+- Before a write, confirm the user explicitly asked for that exact action. Check the active profile, symbol, Buy or Sell side, volume, price, order type and validity.
+- A Limit order requires a positive price. Check the broker response after a submission and use get_order_status or get_equity_orders to verify its state.
+- place_equity_order and cancel_equity_order send changes to the selected broker account. The live profile can create real orders and real financial loss.
+- If the result is ambiguous after a connection failure, read the order list before submitting another order. Do not repeat a write just because the model did not receive a response.
+
+## Common errors
+
+- SESSION_EXPIRED: the server attempts one re-login and one retry. If it remains, restart the MCP server and check credentials. Verify order status before repeating a write.
+- INSUFFICIENT_BALANCE: do not retry unchanged. Ask the user to check cash, credit and account restrictions.
+- INVALID_ORDER: check symbol, side, positive volume, price, order type and order validity.
+- ORDER_REJECTED: show the sanitized detail and ask the user to review broker or exchange restrictions.
+- PERMISSION_DENIED: check that the key and account have the required broker permissions.
+- RATE_LIMITED or NETWORK_ERROR: wait and inspect current orders before repeating any write.
+
+Never ask the user to paste a PIN or app secret into the conversation. Do not describe an order as successful unless the broker response confirms it.

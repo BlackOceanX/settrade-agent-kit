@@ -1,0 +1,20 @@
+# Copy this template to ~/.settrade/config.toml and fill in your own values.
+# Keep the file private. Do not paste credentials into AI prompts or logs.
+
+[profiles.demo]
+app_id = "YOUR_DEMO_APP_ID"
+app_secret = "YOUR_DEMO_APP_SECRET"
+app_code = "SANDBOX"
+broker_id = "SANDBOX"
+equity_account_no = ""
+derivatives_account_no = ""
+pin = ""
+
+[profiles.live]
+app_id = "YOUR_LIVE_APP_ID"
+app_secret = "YOUR_LIVE_APP_SECRET"
+app_code = "YOUR_BROKER_APP_CODE"
+broker_id = "000"
+equity_account_no = ""
+derivatives_account_no = ""
+pin = ""

@@ -1,0 +1,26 @@
+# Local credentials and Settrade SDK files
+.settrade/
+config.toml
+settradesdkv2_config.txt
+settradev2_log/
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+dist/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Editors and OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,46 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "settrade-agent-kit"
+version = "0.1.0"
+description = "Local-first Settrade Open API MCP server, CLI and agent skills"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Settrade Agent Kit contributors" }]
+dependencies = [
+  "mcp>=2.3.0,<3",
+  "settrade-v2>=2.3.0,<3",
+]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Office/Business :: Financial :: Investment",
+]
+
+[project.scripts]
+settrade = "settrade_cli.main:main"
+settrade-mcp = "settrade_mcp.main:main"
+
+[tool.setuptools]
+packages = [
+  "settrade_core",
+  "settrade_mcp",
+  "settrade_mcp.tools",
+  "settrade_cli",
+]
+
+[tool.setuptools.package-dir]
+settrade_core = "packages/core/settrade_core"
+settrade_mcp = "packages/mcp/settrade_mcp"
+"settrade_mcp.tools" = "packages/mcp/settrade_mcp/tools"
+settrade_cli = "packages/cli/settrade_cli"

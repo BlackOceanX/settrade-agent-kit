@@ -220,7 +220,7 @@ SDK HTTP request มี connect timeout 3.05 วินาทีและ read ti
 - GitHub Actions CI build package, ตรวจ dependency consistency และ compile source โดยไม่ใช้ credentials
 - Dependency Review ตรวจ dependency ที่เปลี่ยนใน pull request และ fail เมื่อพบช่องโหว่ระดับ High ขึ้นไป
 - Dependency graph, Dependabot alerts และ Dependabot security updates เปิดใช้แล้ว; Dependabot ตรวจ Python packages และ GitHub Actions รายสัปดาห์ และสร้าง PR เมื่อพบ patch สำหรับ dependency ที่มีช่องโหว่
-- CodeQL ใช้ default setup ของ GitHub สแกน Python และ GitHub Actions บน public repository
+- CodeQL ใช้ default setup ของ GitHub สแกน Python บน public repository
 - เปิด GitHub secret scanning และ private vulnerability reporting สำหรับ public repository แล้ว
 - [SECURITY.md](SECURITY.md) ระบุวิธีรายงานช่องโหว่; ห้ามใส่ credentials, PIN หรือข้อมูลบัญชีใน issue สาธารณะ
 - ตัวเลือก AI Scan และ Agentic Autofix ใน GitHub settings ใช้ AI credits จึงไม่ได้เปิดเป็นค่าเริ่มต้น

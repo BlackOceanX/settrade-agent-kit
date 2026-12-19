@@ -1,6 +1,12 @@
 # Settrade Agent Kit
 
+[![CI](https://github.com/BlackOceanX/settrade-agent-kit/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/BlackOceanX/settrade-agent-kit/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/BlackOceanX/settrade-agent-kit?include_prereleases)](https://github.com/BlackOceanX/settrade-agent-kit/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+
 MCP Server, CLI และ Agent Skills สำหรับ Settrade Open API โดยใช้ Python 3.11+ และ SDK ทางการ settrade-v2
+
+อ่าน [AI Use Policy](AI_USE_POLICY.md) ก่อนเปิดให้ agent เรียก tools ที่ส่งคำสั่งซื้อขาย โปรเจกต์เผยแพร่ภายใต้ [MIT License](LICENSE)
 
 โปรเจกต์นี้ออกแบบให้รันเป็น process ในเครื่องผ่าน stdio เป็นหลัก มี profile ให้เลือกเพียง demo และ live ค่า App ID, App Secret และ PIN อ่านจากไฟล์ local แล้วใช้ภายใน process เท่านั้น ไม่มี Authorization Header ที่ client ต้องส่ง และไม่มี tool argument สำหรับ credentials
 
@@ -193,6 +199,15 @@ SDK HTTP request มี connect timeout 3.05 วินาทีและ read ti
 - Settrade pre-trade controls และสิทธิ์ของ broker ยังมีผล แต่ไม่ได้แทนการทบทวนคำสั่งและ risk limit ของคุณ
 - ระบบนี้ไม่ใช่คำแนะนำการลงทุน ตรวจคำสั่งและสถานะกับแอปของโบรกเกอร์ด้วยตนเอง
 - เมื่อ order write ได้ผลไม่ชัดเจน ให้เรียกดู order status ก่อนพิจารณาส่งคำสั่งใหม่
+
+รายละเอียดแนวทางสำหรับ agent อยู่ใน [AI Use Policy](AI_USE_POLICY.md)
+
+## GitHub Actions และ Releases
+
+- `CI` ทำงานเมื่อ push เข้า `main`, เปิด pull request เข้า `main` หรือสั่ง `workflow_dispatch` โดย build package, ติดตั้ง wheel, ตรวจ dependencies และ compile source บน Python 3.11–3.13
+- `Release` ทำงานเมื่อ push tag ที่ขึ้นต้นด้วย `v` จากนั้น build wheel และ source distribution แล้วสร้าง GitHub pre-release พร้อมแนบไฟล์เหล่านั้น
+- เวอร์ชันใน `pyproject.toml` ต้องตรงกับ tag เช่น `0.1.0` ใช้ tag `v0.1.0`
+- Release แรกเป็น pre-release เพราะการตรวจใน CI ไม่ได้เชื่อมต่อหรือส่งคำสั่งไปยังบัญชี Settrade จริง
 
 ## โครงสร้าง
 

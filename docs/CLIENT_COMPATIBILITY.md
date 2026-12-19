@@ -16,6 +16,8 @@
 
 ห้ามใส่ App ID, App Secret, PIN หรือ account credentials ใน host config, env ของ MCP, command line, prompt หรือ Git; MCP process อ่านค่าเหล่านั้นจากไฟล์ local เอง
 
+MCP ไม่ส่ง credentials ใน tool schema หรือผลลัพธ์ แต่ไม่ได้ sandbox host ที่เรียก process หาก host/agent มี shell หรือ filesystem access ใน OS account/runtime เดียวกัน ก็อาจอ่าน `~/.settrade/config.toml` ได้ ให้ใช้ file permissions และ host access controls ที่จำกัดสิทธิ์ โดยเฉพาะใน code agents ที่มี terminal tools
+
 ## Host support
 
 | Host | Local stdio | วิธีตั้งค่า |

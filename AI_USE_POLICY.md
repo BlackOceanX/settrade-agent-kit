@@ -15,6 +15,7 @@ This policy applies to AI agents and automation that use Settrade Agent Kit tool
 
 - Never ask the user to paste an App ID, App Secret, PIN, access token, or other broker credential into a prompt or tool argument.
 - Credentials belong in the local Settrade config file and must not be included in tool output, logs, screenshots, issues, pull requests, release notes, or examples.
+- The MCP server does not expose credentials through tool schemas or results, but this does not sandbox the host application. A host or agent with shell/filesystem access to the same OS account or runtime may be able to read `~/.settrade/config.toml`; use restrictive OS permissions and host access controls, and do not give an agent broad shell access when trading credentials are present.
 - Do not inspect or transmit the local config file. Do not attempt to bypass the configured profile, read-only flag, broker permissions, or Settrade controls.
 
 ## Data and errors

@@ -201,6 +201,7 @@ SDK HTTP request มี connect timeout 3.05 วินาทีและ read ti
 - ใช้ --read-only ระหว่างพัฒนาและเมื่อให้ agent วิเคราะห์ข้อมูลเท่านั้น
 - profile live สามารถส่งคำสั่งจริงได้ อย่าเลือก live จนกว่าจะตรวจ account และ args ครบ
 - PIN, App Secret และ App ID ไม่อยู่ใน tool schema หรือ tool result และ SDK file logging ถูกปิด
+- MCP ไม่ได้ sandbox host; ถ้า agent มี shell หรือ filesystem access ใน OS account/runtime เดียวกัน อาจอ่าน `~/.settrade/config.toml` ได้ ใช้ file permissions และ host access controls ที่จำกัดสิทธิ์
 - อย่าเพิ่ม secret ลง Git, shell command, prompt, screenshot, issue หรือ log ภายนอก
 - Settrade pre-trade controls และสิทธิ์ของ broker ยังมีผล แต่ไม่ได้แทนการทบทวนคำสั่งและ risk limit ของคุณ
 - ระบบนี้ไม่ใช่คำแนะนำการลงทุน ตรวจคำสั่งและสถานะกับแอปของโบรกเกอร์ด้วยตนเอง

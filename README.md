@@ -12,7 +12,7 @@ MCP Server, CLI และ Agent Skills สำหรับ Settrade Open API โ�
 
 ## ความสามารถ
 
-- MCP stdio server แบ่ง tools เป็น market, equity, derivatives และ account
+- MCP stdio server แบ่ง tools เป็น market, analytics, equity, derivatives, account และ system
 - ตั้งค่า demo/live แยกกันใน ~/.settrade/config.toml
 - ใช้ Settrade Investor session ซ้ำระหว่าง tool calls และ re-login พร้อม retry หนึ่งครั้งเมื่อ session หมดอายุ
 - คืน structured error สำหรับข้อผิดพลาดจาก SDK, HTTP และ network
@@ -21,6 +21,8 @@ MCP Server, CLI และ Agent Skills สำหรับ Settrade Open API โ�
 - ปิด SDK file logger เพื่อไม่เก็บ raw broker error ลงไฟล์
 - มี CLI สำหรับสร้างและตรวจ local config
 - มี skills แยกตามกลุ่ม tools
+- อ่าน market status แบบ realtime ผ่าน Exchange Info MQTT และคำนวณ technical indicators จาก candles
+- เก็บ JSON fractional values ของ SDK เป็น `Decimal` ภายใน process และส่งค่าคำนวณเป็น decimal strings เพื่อคง precision
 
 ## ความต้องการ
 
@@ -99,7 +101,7 @@ startup_timeout_sec = 30
 ~~~toml
 [mcp_servers.settrade]
 command = "settrade-mcp"
-args = ["--profile", "demo", "--modules", "market,equity,derivatives,account", "--read-only"]
+args = ["--profile", "demo", "--modules", "market,analytics,account,system", "--read-only"]
 ~~~
 
 Grok Build จะเริ่ม process เมื่อเชื่อมต่อ MCP แล้วสื่อสารผ่าน stdin/stdout โดยตรง ไม่มี URL หรือ Authorization Header สำหรับ stdio เมื่อแก้โค้ดหรือ config ให้ restart หรือ reconnect MCP เพื่อโหลดค่าใหม่
@@ -119,7 +121,7 @@ stdio จะเริ่ม process บนเครื่องหรือ runt
 เริ่ม read-only server สำหรับ market และ account:
 
 ~~~powershell
-settrade-mcp --profile demo --modules market,account --read-only
+settrade-mcp --profile demo --modules market,analytics,account,system --read-only
 ~~~
 
 เปิด tools ทุกกลุ่มสำหรับ demo:
@@ -140,18 +142,26 @@ settrade-mcp --profile live --modules all
 settrade mcp --profile demo --modules all --read-only
 ~~~
 
-ค่า profile เริ่มต้นคือ demo ส่วน --modules รับ all หรือรายการคั่นด้วย comma จาก market, equity, derivatives และ account ค่า log ของแอปเขียนลง stderr เพื่อไม่ปะปนกับ MCP protocol บน stdout
+ค่า profile เริ่มต้นคือ demo ส่วน --modules รับ all หรือรายการคั่นด้วย comma จาก market, analytics, equity, derivatives, account และ system ค่า log ของแอปเขียนลง stderr เพื่อไม่ปะปนกับ MCP protocol บน stdout
 
 ## MCP tools
 
 | กลุ่ม | Tools |
 |---|---|
-| Market | get_quote, get_candles, get_orderbook, get_bids_offers, get_symbol_info |
+| Market | get_quote, get_candles, get_orderbook, get_bids_offers, get_symbol_info, market_status |
+| Analytics | multi_quote, get_technical_indicators, get_multi_symbol_indicators, get_support_resistance, get_volume_analysis |
 | Equity | get_equity_orders, get_equity_portfolio, place_equity_order, cancel_equity_order |
 | Derivatives | get_derivatives_positions, place_derivatives_order, cancel_derivatives_order |
 | Account | get_account_info, get_cash_balance, get_order_status |
+| System | connector_status |
 
-ข้อมูล bids/offers ใช้ realtime MQTT ของ SDK และรอ snapshot แรกไม่เกิน 4 วินาทีโดยค่าเริ่มต้น get_symbol_info ใช้ข้อมูล quote เพราะ SDK v2 ไม่มี separate symbol-master method get_cash_balance คืน field ที่รู้จักเมื่อ broker ส่งมา พร้อมแนบ broker response เพื่อให้เห็นชื่อ field ที่แตกต่างกัน
+ข้อมูล bids/offers และ market_status ใช้ realtime MQTT ของ SDK และรอ snapshot แรกไม่เกิน 4 วินาทีโดยค่าเริ่มต้น market_status คืนข้อมูล exchange ที่ได้จริง พร้อมเวลา observed เป็น UTC; ไม่คำนวณวันหยุดหรือทำนายการเปิดตลาด get_symbol_info ใช้ข้อมูล quote เพราะ SDK v2 ไม่มี separate symbol-master method get_cash_balance คืน field ที่รู้จักเมื่อ broker ส่งมา พร้อมแนบ broker response เพื่อให้เห็นชื่อ field ที่แตกต่างกัน
+
+Technical tools เรียก candles จาก Settrade แล้วคำนวณ SMA(20), EMA(20), RSI(14), MACD(12,26,9), Bollinger Bands(20,2), ช่วง high/low และสรุป volume ด้วย Decimal arithmetic ผลลัพธ์ระบุ interval พร้อมเวลา candle ล่าสุดแบบ UTC เมื่อ timestamp จาก SDK เป็น Unix time ค่าตัวเลขจาก analytics ส่งเป็น decimal strings; indicator ที่มีประวัติไม่พอจะเป็น null ส่วน period high/low เป็นค่าที่สังเกตได้ ไม่ใช่แนวรับ/แนวต้านที่รับประกันผลลัพธ์ เครื่องมือไม่ได้สร้างสัญญาณซื้อขาย
+
+SDK 2.3.0 เปลี่ยน numeric response fields บางรายการเป็น `DecimalValueDto` ซึ่งมี `value` และ `decimalPlaces` โปรเจกต์ patch ตัว response parser ของ SDK เพื่ออ่าน JSON fractional numbers เป็น Python `Decimal` ก่อน SDK ส่งผลกลับ และ serializer เก็บค่าเหล่านี้เป็น decimal strings พร้อมคง field `decimalPlaces` ไว้ ส่วน API ที่ SDK ส่งเป็น Python float มาแล้วจะสร้าง Decimal จากข้อความของ float ซึ่งช่วยหลีกเลี่ยง float arithmetic ในการคำนวณ แต่ไม่สามารถกู้ digits ที่ upstream SDK สูญเสียไปก่อนหน้าได้
+
+ข้อมูลปฏิทินอย่าง `is_trading_day`, `next_trading_day`, `market_holidays`, `trading_sessions` และ corporate actions เช่น XD/XR/XW/XM ยังไม่เชื่อมต่อในเวอร์ชันนี้ หน้า Stock Calendar ยืนยันชนิดข้อมูลและตัวกรอง แต่ไม่ได้ยืนยัน public API ที่อนุญาตให้ดึง machine-readable data; โปรเจกต์จึงไม่ scrape หน้าเว็บและไม่เดาวันหยุดจากวันในสัปดาห์ `connector_status` รายงานสถานะ process ในเครื่องเท่านั้น และยังไม่มี `api_status` เพราะไม่พบ health endpoint ที่รองรับจาก SDK Portfolio performance, volatility และ stress test จะตามหลังการยืนยัน account endpoints และนิยาม cash flow, cost, fee และ realized P/L ที่ชัดเจน
 
 เครื่องมือเขียนคำสั่งมีคำเตือนใน description และผลลัพธ์ แต่คำเตือน MCP เป็นเพียง hint สำหรับ client ให้ตรวจ profile, symbol, side, ราคา, จำนวน และสถานะบัญชีก่อนทุกครั้ง คำสั่งที่ส่งไป broker อาจเกิดผลทางการเงินจริง
 
@@ -211,7 +221,7 @@ SDK HTTP request มี connect timeout 3.05 วินาทีและ read ti
 
 ## GitHub Actions และ Releases
 
-- `CI` ทำงานเมื่อ push เข้า `main`, เปิด pull request เข้า `main` หรือสั่ง `workflow_dispatch` โดย build package, ติดตั้ง wheel, ตรวจ dependencies และ compile source บน Python 3.11–3.13
+- `CI` ทำงานเมื่อ push เข้า `main`, เปิด pull request เข้า `main` หรือสั่ง `workflow_dispatch` โดย build package, ติดตั้ง wheel, ตรวจ dependencies, รัน unit tests และ compile source บน Python 3.11–3.13
 - `Release` ทำงานเมื่อ push tag ที่ขึ้นต้นด้วย `v` จากนั้น build wheel และ source distribution แล้วสร้าง GitHub pre-release พร้อมแนบไฟล์เหล่านั้น
 - เวอร์ชันใน `pyproject.toml` ต้องตรงกับ tag เช่น `0.1.0` ใช้ tag `v0.1.0`
 - Release แรกเป็น pre-release เพราะการตรวจใน CI ไม่ได้เชื่อมต่อหรือส่งคำสั่งไปยังบัญชี Settrade จริง

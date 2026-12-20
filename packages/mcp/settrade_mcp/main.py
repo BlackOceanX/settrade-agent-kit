@@ -48,7 +48,7 @@ def build_parser() -> argparse.ArgumentParser:
         type=_parse_modules,
         default=AVAILABLE_MODULES,
         metavar="MODULES",
-        help="กลุ่ม tools: market,equity,derivatives,account หรือ all",
+        help="กลุ่ม tools: market,analytics,equity,derivatives,account,system หรือ all",
     )
     parser.add_argument(
         "--read-only",

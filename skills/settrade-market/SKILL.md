@@ -1,11 +1,11 @@
 ---
 name: settrade-market
-description: Read Settrade quotes, historical candles, symbol snapshots and realtime bids/offers through the local MCP server.
+description: Read Settrade quotes, historical candles, exchange status, symbol snapshots and realtime bids/offers through the local MCP server.
 ---
 
 # Settrade market data
 
-Use the market tools for factual broker data. Available tools are get_quote, get_candles, get_orderbook, get_bids_offers and get_symbol_info.
+Use the market tools for factual broker data. Available tools are get_quote, get_candles, get_orderbook, get_bids_offers, get_symbol_info and market_status.
 
 ## How to use
 
@@ -13,6 +13,8 @@ Use the market tools for factual broker data. Available tools are get_quote, get
 - Call get_quote for a current quote and get_candles for a dated price series. State the interval and returned timestamps when summarizing.
 - get_orderbook and get_bids_offers open a short lived SDK MQTT subscription and return the first available top of book snapshot. A timeout means that no snapshot arrived within the requested window.
 - get_symbol_info is backed by the SDK quote snapshot because Settrade SDK v2 has no separate symbol master operation.
+- market_status reads live exchange info over the official SDK MQTT feed. Use equity with exchange SET, or derivatives with the requested TFEX market identifier (for example TXI). State the UTC observation time and do not treat an exchange status snapshot as a holiday calendar or guarantee of trading availability.
+- Numeric REST response values are preserved as decimal strings by this connector. Keep them as decimals during calculations; do not coerce them to binary floats when precision matters.
 - Treat market data as observations, not recommendations or promises of execution.
 
 ## Common errors

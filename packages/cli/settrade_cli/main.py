@@ -39,7 +39,7 @@ def build_parser() -> argparse.ArgumentParser:
     mcp_parser.add_argument(
         "--modules",
         default="all",
-        help="market,equity,derivatives,account หรือ all",
+        help="market,analytics,equity,derivatives,account,system หรือ all",
     )
     mcp_parser.add_argument("--read-only", action="store_true")
     return parser

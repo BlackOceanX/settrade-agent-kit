@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import Any
+from datetime import datetime, timezone
+from typing import Any, Literal
 
 from mcp.server.mcpserver import MCPServer
 from settrade_core.exceptions import InvalidOrderError
@@ -57,7 +58,11 @@ def register_market_tools(server: MCPServer, context: ToolContext) -> None:
 
         def operation() -> Any:
             normalized_symbol = validate_symbol(symbol)
-            if not 1 <= timeout_seconds <= 15:
+            if (
+                isinstance(timeout_seconds, bool)
+                or not isinstance(timeout_seconds, (int, float))
+                or not 1 <= timeout_seconds <= 15
+            ):
                 raise InvalidOrderError("timeout_seconds ต้องอยู่ระหว่าง 1 ถึง 15")
             return context.client.get_orderbook(normalized_symbol, timeout_seconds)
 
@@ -70,6 +75,33 @@ def register_market_tools(server: MCPServer, context: ToolContext) -> None:
             context,
             lambda: context.client.market().get_quote_symbol(validate_symbol(symbol)),
         )
+
+    def market_status(
+        market_type: Literal["equity", "derivatives"] = "equity",
+        exchange: str = "SET",
+        timeout_seconds: float = 4.0,
+    ) -> dict[str, Any]:
+        """Read the current exchange status from Settrade realtime exchange info."""
+
+        def operation() -> dict[str, Any]:
+            normalized_exchange = validate_symbol(exchange)
+            if not 1 <= timeout_seconds <= 15:
+                raise InvalidOrderError("timeout_seconds ต้องอยู่ระหว่าง 1 ถึง 15")
+            payload = context.client.get_market_status(
+                market_type,
+                normalized_exchange,
+                timeout_seconds,
+            )
+            return {
+                "market_type": market_type,
+                "exchange": normalized_exchange,
+                "observed_at": datetime.now(timezone.utc).isoformat(),
+                "observed_at_timezone": "UTC",
+                "source": "Settrade SDK v2 realtime exchange-info MQTT",
+                "market_info": payload.get("market_info", payload),
+            }
+
+        return run_tool(context, operation, already_executed=True)
 
     register_tool(
         server,
@@ -113,4 +145,17 @@ def register_market_tools(server: MCPServer, context: ToolContext) -> None:
         ),
         read_only=True,
         function=get_symbol_info,
+    )
+    register_tool(
+        server,
+        name="market_status",
+        title="Get current market status",
+        description=(
+            "Read the current exchange status from Settrade realtime exchange info. "
+            "Use market_type='equity', exchange='SET' for equities or "
+            "market_type='derivatives', exchange='TXI' for the TFEX index market. "
+            "This is a live status snapshot, not a holiday calendar or a prediction."
+        ),
+        read_only=True,
+        function=market_status,
     )

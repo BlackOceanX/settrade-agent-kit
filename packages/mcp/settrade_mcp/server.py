@@ -8,12 +8,21 @@ from mcp.server.mcpserver import MCPServer
 from settrade_core.client import SettradeClient
 
 from .tools.account import register_account_tools
+from .tools.analytics import register_analytics_tools
 from .tools.common import ToolContext
 from .tools.derivatives import register_derivatives_tools
 from .tools.equity import register_equity_tools
 from .tools.market import register_market_tools
+from .tools.system import register_system_tools
 
-AVAILABLE_MODULES = ("market", "equity", "derivatives", "account")
+AVAILABLE_MODULES = (
+    "market",
+    "analytics",
+    "equity",
+    "derivatives",
+    "account",
+    "system",
+)
 
 
 def create_server(
@@ -37,10 +46,14 @@ def create_server(
     )
     if "market" in selected:
         register_market_tools(server, context)
+    if "analytics" in selected:
+        register_analytics_tools(server, context)
     if "equity" in selected:
         register_equity_tools(server, context, read_only=read_only)
     if "derivatives" in selected:
         register_derivatives_tools(server, context, read_only=read_only)
     if "account" in selected:
         register_account_tools(server, context)
+    if "system" in selected:
+        register_system_tools(server, context)
     return server

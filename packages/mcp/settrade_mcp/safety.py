@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 import re
 from datetime import date, datetime
+from decimal import Decimal
 from enum import Enum
 from typing import Any
 
@@ -32,6 +33,8 @@ _SENSITIVE_KEYS = {
 def validate_symbol(symbol: str) -> str:
     """Validate and normalize a Settrade symbol."""
 
+    if not isinstance(symbol, str):
+        raise InvalidOrderError("symbol ต้องเป็นข้อความ")
     normalized = symbol.strip().upper()
     if not _SYMBOL.fullmatch(normalized):
         raise InvalidOrderError("symbol ต้องเป็นตัวอักษร ตัวเลข จุด ขีด หรือ underscore")
@@ -144,6 +147,8 @@ def json_safe(value: Any) -> Any:
         return value.isoformat()
     if isinstance(value, Enum):
         return value.value
+    if isinstance(value, Decimal):
+        return format(value, "f") if value.is_finite() else None
     if isinstance(value, float):
         return value if math.isfinite(value) else None
     if value is None or isinstance(value, (str, int, bool)):

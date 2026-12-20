@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import importlib
+import json
 import logging
 import threading
 import time
 from collections import deque
 from collections.abc import Callable
+from decimal import Decimal
 from typing import Any, TypeVar
 
 from .config import SettradeProfile
@@ -70,6 +72,12 @@ class SettradeClient:
         return (self.profile.app_id, self.profile.app_secret, self.profile.pin)
 
     @property
+    def initialized(self) -> bool:
+        """Return whether an Investor object has been created in this process."""
+
+        return self._investor is not None
+
+    @property
     def investor(self) -> Any:
         if self._investor is None:
             raise ConfigurationError("Settrade session ยังไม่ได้เริ่มต้น")
@@ -83,6 +91,7 @@ class SettradeClient:
         try:
             config_module = importlib.import_module("settrade_v2.config")
             config_module.config["environment"] = self.profile.sdk_environment
+            self._install_decimal_response_parser()
             context_module = importlib.import_module("settrade_v2.context")
             self._install_http_timeouts(context_module)
             investor_module = importlib.import_module("settrade_v2")
@@ -106,6 +115,58 @@ class SettradeClient:
 
         if verify_account_access:
             self._verify_configured_accounts()
+
+    @staticmethod
+    def _install_decimal_response_parser() -> None:
+        """Keep JSON fractional values as Decimal inside SDK response dictionaries.
+
+        SDK v2.3.0 exposes DecimalValueDto responses as ordinary dictionaries.
+        Its default ``Response.json()`` parser first converts JSON numbers to
+        binary floats, which can lose digits before an agent or analytics tool
+        sees ``value``. Patch the SDK's shared response helper and the modules
+        that imported it so REST values retain their original decimal text.
+        """
+
+        util_module = importlib.import_module("settrade_v2.util")
+        current = getattr(util_module, "response_to_dict", None)
+        if getattr(current, "_settrade_decimal_json", False):
+            return
+
+        sdk_error = importlib.import_module("settrade_v2.errors").SettradeError
+
+        def response_to_decimal_dict(response: Any) -> Any:
+            try:
+                data = json.loads(
+                    response.text,
+                    parse_float=Decimal,
+                    parse_constant=lambda _value: None,
+                )
+            except (json.JSONDecodeError, TypeError, AttributeError):
+                # The SDK returns an empty payload for endpoints whose success
+                # response has no JSON body (for example, order cancellation).
+                data = {}
+
+            if not response.ok:
+                message = data.get("message", response.text) if isinstance(data, dict) else response.text
+                code = data.get("code", "N/A") if isinstance(data, dict) else "N/A"
+                raise sdk_error(
+                    code=code,
+                    status_code=response.status_code,
+                    message=message,
+                )
+            return data
+
+        setattr(response_to_decimal_dict, "_settrade_decimal_json", True)
+        util_module.response_to_dict = response_to_decimal_dict
+
+        for module_name in (
+            "settrade_v2.market",
+            "settrade_v2.equity",
+            "settrade_v2.derivatives",
+        ):
+            module = importlib.import_module(module_name)
+            if hasattr(module, "response_to_dict"):
+                module.response_to_dict = response_to_decimal_dict
 
     def _disable_sdk_logging(self) -> None:
         """Disable the SDK's file logger, which can persist raw API error text."""
@@ -254,6 +315,61 @@ class SettradeClient:
                 data = outcome.get("data")
                 if not isinstance(data, dict):
                     raise RuntimeError("Settrade returned an invalid orderbook payload")
+                return data
+            finally:
+                if subscriber is not None:
+                    try:
+                        subscriber.stop()
+                    except Exception:
+                        pass
+
+        return self.execute(receive_once)
+
+    def get_market_status(
+        self,
+        market_type: str,
+        exchange: str,
+        timeout_seconds: float = 4.0,
+    ) -> dict[str, Any]:
+        """Read current exchange info from the official SDK MQTT feed."""
+
+        def receive_once() -> dict[str, Any]:
+            realtime = self.investor.RealtimeDataConnection()
+            received = threading.Event()
+            outcome: dict[str, Any] = {}
+            subscriber: Any = None
+
+            def on_message(message: Any) -> None:
+                if isinstance(message, dict) and message.get("is_success"):
+                    outcome["data"] = message.get("data", {})
+                else:
+                    detail = (
+                        message.get("message") or message.get("data") or ""
+                        if isinstance(message, dict)
+                        else str(message)
+                    )
+                    outcome["error"] = detail or "exchange info subscription failed"
+                received.set()
+
+            try:
+                if market_type == "equity":
+                    subscriber = realtime.subscribe_equity_exchange_info(exchange, on_message)
+                elif market_type == "derivatives":
+                    subscriber = realtime.subscribe_derivatives_exchange_info(exchange, on_message)
+                else:
+                    raise ConfigurationError("market_type ต้องเป็น equity หรือ derivatives")
+
+                subscriber.start()
+                if not received.wait(timeout_seconds):
+                    raise NetworkError(
+                        "หมดเวลารอ exchange info จาก Settrade",
+                        detail="exchange info subscription timed out",
+                    )
+                if "error" in outcome:
+                    raise RuntimeError(str(outcome["error"]))
+                data = outcome.get("data")
+                if not isinstance(data, dict):
+                    raise RuntimeError("Settrade returned an invalid exchange info payload")
                 return data
             finally:
                 if subscriber is not None:

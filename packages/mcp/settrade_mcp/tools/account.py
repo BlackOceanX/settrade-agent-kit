@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from typing import Any, Literal
 
 from mcp.server.mcpserver import MCPServer
+from settrade_core.error_handler import error_result
 from settrade_core.exceptions import ConfigurationError, InvalidOrderError
 
 from .common import ToolContext, register_tool, run_tool
@@ -73,6 +75,55 @@ def register_account_tools(server: MCPServer, context: ToolContext) -> None:
 
         return run_tool(context, operation)
 
+    def get_account_snapshot(market: AccountMarket = "equity") -> dict[str, Any]:
+        """Collect account, positions, orders, and executions without aggregating."""
+
+        def operation() -> dict[str, Any]:
+            api = account_api(market)
+            request_started_at = datetime.now(timezone.utc).isoformat()
+            calls = {
+                "account_info": api.get_account_info,
+                "positions": api.get_portfolios,
+                "orders": api.get_orders,
+                "executions": api.get_trades,
+            }
+            outcomes: dict[str, tuple[bool, Any]] = {}
+            first_error: Exception | None = None
+            for name, call in calls.items():
+                try:
+                    outcomes[name] = (True, context.client.execute(call))
+                except Exception as exc:
+                    outcomes[name] = (False, exc)
+                    if first_error is None:
+                        first_error = exc
+
+            success_count = sum(1 for success, _ in outcomes.values() if success)
+            if success_count == 0 and first_error is not None:
+                raise first_error
+
+            endpoints: dict[str, Any] = {}
+            for name, (success, result) in outcomes.items():
+                if success:
+                    endpoints[name] = {"success": True, "data": result}
+                else:
+                    endpoints[name] = error_result(
+                        result,
+                        secrets=context.client.secrets,
+                    )
+
+            return {
+                "market": market,
+                "status": "complete" if success_count == len(calls) else "partial",
+                "request_started_at": request_started_at,
+                "completed_at": datetime.now(timezone.utc).isoformat(),
+                "time_zone": "UTC",
+                "snapshot_consistency": "Sequential endpoint reads; not an atomic broker snapshot.",
+                "history_scope": "Each endpoint returns the history available from Settrade; no missing periods are inferred.",
+                "endpoints": endpoints,
+            }
+
+        return run_tool(context, operation, already_executed=True)
+
     register_tool(
         server,
         name="get_account_info",
@@ -80,6 +131,19 @@ def register_account_tools(server: MCPServer, context: ToolContext) -> None:
         description="Read Settrade account information for the configured account.",
         read_only=True,
         function=get_account_info,
+    )
+    register_tool(
+        server,
+        name="get_account_snapshot",
+        title="Get account reconciliation snapshot",
+        description=(
+            "Read account info, positions, orders, and matched executions for the "
+            "configured account. The result is a sequential raw broker snapshot, "
+            "not an accounting reconciliation or a calculated P&L statement. "
+            "Unavailable endpoints are reported individually when other reads succeed."
+        ),
+        read_only=True,
+        function=get_account_snapshot,
     )
     register_tool(
         server,

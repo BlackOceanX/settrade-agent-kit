@@ -152,12 +152,14 @@ The default profile is `demo`. `--modules` accepts `all` or a comma-separated li
 |---|---|
 | Market | `get_quote`, `get_candles`, `get_orderbook`, `get_bids_offers`, `get_symbol_info`, `market_status` |
 | Analytics | `multi_quote`, `get_technical_indicators`, `get_multi_symbol_indicators`, `get_support_resistance`, `get_volume_analysis` |
-| Equity | `get_equity_orders`, `get_equity_portfolio`, `place_equity_order`, `cancel_equity_order` |
-| Derivatives | `get_derivatives_positions`, `place_derivatives_order`, `cancel_derivatives_order` |
-| Account | `get_account_info`, `get_cash_balance`, `get_order_status` |
+| Equity | `get_equity_orders`, `get_equity_portfolio`, `get_equity_trades`, `place_equity_order`, `cancel_equity_order` |
+| Derivatives | `get_derivatives_positions`, `get_derivatives_orders`, `get_derivatives_trades`, `place_derivatives_order`, `cancel_derivatives_order` |
+| Account | `get_account_info`, `get_account_snapshot`, `get_cash_balance`, `get_order_status` |
 | System | `connector_status` |
 
 `get_orderbook`, `get_bids_offers`, and `market_status` use SDK realtime MQTT and wait up to four seconds for the first snapshot by default. `market_status` returns the exchange data received and the UTC observation time; it does not calculate holidays or predict whether the market will open. Use `market_type="equity", exchange="SET"` for equities or `market_type="derivatives", exchange="TXI"` for the TFEX index market. `get_symbol_info` uses the quote snapshot because SDK v2 has no separate symbol-master method. `get_cash_balance` returns recognized balance fields when present and includes the broker response so differing field names remain visible.
+
+`get_account_snapshot` reads account info, positions, orders, and matched executions from the selected account. It labels each endpoint as successful or failed and marks partial results. Calls are sequential rather than atomic, so this tool returns raw broker data and is not a reconciled ledger or P&L statement. Equity and derivatives trade tools expose matched executions as the broker returns them, including `matchAmount`, `matchFeeInclVat`, and `entryDate` when present. Do not treat an empty trade list as proof of no activity outside the history returned by Settrade.
 
 Technical tools calculate SMA(20), EMA(20), RSI(14), MACD(12,26,9), Bollinger Bands(20,2), recent high/low extrema, and volume summaries from Settrade candles using Decimal arithmetic. Results include the interval and the latest candle time in UTC when the SDK provides a Unix timestamp. Analytics values are decimal strings; indicators are `null` when the requested history is too short. High/low extrema are observed period values, not guaranteed support or resistance levels. These tools do not generate buy or sell signals.
 
@@ -196,7 +198,9 @@ Every tool handler catches Settrade SDK, HTTP, and network exceptions and return
 | `CONFIG_ERROR` | No | Run `settrade config validate` and correct the selected local profile. |
 | `UNKNOWN_ERROR` | No | Record the stable code and sanitized detail. Never attach credentials. |
 
-Error details are length-limited and scrub common terms such as PIN, secret, token, and authorization. Raw errors are not logged; logs include only the error code. Rate-limit errors are logged as warnings, while authentication and configuration failures are logged as errors.
+Error details are length-limited and scrub credential terms, configured account numbers, and common terms such as PIN, secret, token, and authorization. Raw errors are not logged; logs include only the error code. Rate-limit errors are logged as warnings, while authentication and configuration failures are logged as errors.
+
+If an account endpoint returns `Account not found`, the connector maps it to `CONFIG_ERROR`; verify the configured account number and broker entitlement locally. Other HTTP 404 responses are not automatically labelled as invalid orders unless their message identifies an order or order field problem.
 
 ## Session and rate limits
 
@@ -207,6 +211,8 @@ The per-process limiter allows up to 4 calls per second and 55 calls per minute,
 SDK HTTP requests use a 3.05-second connect timeout and an 8-second read timeout.
 
 At startup, the connector logs in and, when account numbers are configured, checks account-read access with account-info calls where possible. A successful read-access check does not confirm permission to place orders. Trading permissions are determined by the broker and the response to each order.
+
+Sandbox account endpoints may be incomplete or broker-specific. Validate account reads against the broker and do not infer missing cash, positions, executions, fees, or P&L as zero.
 
 ## Security and algo trading
 

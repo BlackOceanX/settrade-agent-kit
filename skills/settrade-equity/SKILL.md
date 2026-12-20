@@ -5,7 +5,7 @@ description: Read an equity portfolio and orders or submit and cancel equity ord
 
 # Settrade equity
 
-Read account information with get_equity_orders and get_equity_portfolio. The app secret and PIN stay in the local config and are never MCP tool arguments.
+Read orders with get_equity_orders, holdings with get_equity_portfolio, and matched executions with get_equity_trades. The app secret and PIN stay in the local config and are never MCP tool arguments.
 
 ## Order workflow
 

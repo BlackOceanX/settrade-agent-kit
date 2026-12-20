@@ -152,12 +152,14 @@ settrade mcp --profile demo --modules all --read-only
 |---|---|
 | Market | get_quote, get_candles, get_orderbook, get_bids_offers, get_symbol_info, market_status |
 | Analytics | multi_quote, get_technical_indicators, get_multi_symbol_indicators, get_support_resistance, get_volume_analysis |
-| Equity | get_equity_orders, get_equity_portfolio, place_equity_order, cancel_equity_order |
-| Derivatives | get_derivatives_positions, place_derivatives_order, cancel_derivatives_order |
-| Account | get_account_info, get_cash_balance, get_order_status |
+| Equity | get_equity_orders, get_equity_portfolio, get_equity_trades, place_equity_order, cancel_equity_order |
+| Derivatives | get_derivatives_positions, get_derivatives_orders, get_derivatives_trades, place_derivatives_order, cancel_derivatives_order |
+| Account | get_account_info, get_account_snapshot, get_cash_balance, get_order_status |
 | System | connector_status |
 
 ข้อมูล bids/offers และ market_status ใช้ realtime MQTT ของ SDK และรอ snapshot แรกไม่เกิน 4 วินาทีโดยค่าเริ่มต้น market_status คืนข้อมูล exchange ที่ได้จริง พร้อมเวลา observed เป็น UTC; ไม่คำนวณวันหยุดหรือทำนายการเปิดตลาด get_symbol_info ใช้ข้อมูล quote เพราะ SDK v2 ไม่มี separate symbol-master method get_cash_balance คืน field ที่รู้จักเมื่อ broker ส่งมา พร้อมแนบ broker response เพื่อให้เห็นชื่อ field ที่แตกต่างกัน
+
+`get_account_snapshot` อ่าน account info, positions, orders และ executions จากบัญชีที่เลือก พร้อมระบุผลสำเร็จหรือ error ของแต่ละ endpoint และทำเครื่องหมายเมื่อได้ข้อมูลเพียงบางส่วน การอ่านเป็นลำดับ ไม่ใช่ atomic snapshot จึงเป็นข้อมูลดิบจาก broker ไม่ใช่บัญชีที่กระทบยอดแล้วหรือรายงาน P&L ส่วนเครื่องมือ trades คืน executions ตามที่ broker ส่งมา โดยอาจมี `matchAmount`, `matchFeeInclVat` และ `entryDate` เมื่อข้อมูลต้นทางมีให้ อย่าตีความรายการ trade ว่างว่าไม่มีธุรกรรมในช่วงที่ endpoint ไม่ได้คืนมา
 
 Technical tools เรียก candles จาก Settrade แล้วคำนวณ SMA(20), EMA(20), RSI(14), MACD(12,26,9), Bollinger Bands(20,2), ช่วง high/low และสรุป volume ด้วย Decimal arithmetic ผลลัพธ์ระบุ interval พร้อมเวลา candle ล่าสุดแบบ UTC เมื่อ timestamp จาก SDK เป็น Unix time ค่าตัวเลขจาก analytics ส่งเป็น decimal strings; indicator ที่มีประวัติไม่พอจะเป็น null ส่วน period high/low เป็นค่าที่สังเกตได้ ไม่ใช่แนวรับ/แนวต้านที่รับประกันผลลัพธ์ เครื่องมือไม่ได้สร้างสัญญาณซื้อขาย
 
@@ -196,7 +198,9 @@ SDK 2.3.0 เปลี่ยน numeric response fields บางรายกา
 | CONFIG_ERROR | false | ใช้ settrade config validate และแก้ไฟล์ profile ที่เลือก |
 | UNKNOWN_ERROR | false | เก็บ code และ sanitized detail ไว้ตรวจสอบ ห้ามแนบ credentials |
 
-Error detail ถูกตัดความยาวและกรองคำอย่าง PIN, secret, token และ authorization ก่อนคืนผล เครื่องมือไม่ log raw error; log ระบุเฉพาะ error code ส่วน error ระดับ rate limit ใช้ warning และ auth/config ใช้ error
+Error detail ถูกตัดความยาวและกรอง credential, account number ที่ตั้งไว้ รวมถึงคำอย่าง PIN, secret, token และ authorization ก่อนคืนผล เครื่องมือไม่ log raw error; log ระบุเฉพาะ error code ส่วน error ระดับ rate limit ใช้ warning และ auth/config ใช้ error
+
+ถ้า account endpoint ตอบ `Account not found` ระบบจะ map เป็น `CONFIG_ERROR`; ให้ตรวจ account number ใน config และสิทธิ์จาก broker ด้วยตนเอง ส่วน HTTP 404 อื่นจะไม่ถูกจัดเป็น `INVALID_ORDER` โดยอัตโนมัติ เว้นแต่ข้อความระบุปัญหา order หรือ field ของคำสั่ง
 
 ## Session และ rate limit
 
@@ -207,6 +211,8 @@ MCP process เก็บ Investor object เดียวและ reuse access s
 SDK HTTP request มี connect timeout 3.05 วินาทีและ read timeout 8 วินาที เพื่อไม่ให้การเชื่อมต่อค้างไม่มีกำหนด
 
 ตอน startup ระบบตรวจ login และเรียก account-info สำหรับ account number ที่ตั้งไว้เพื่อตรวจสิทธิ์อ่านเท่าที่ทำได้ การตรวจนี้ยืนยันสิทธิ์ส่ง order ไม่ได้ สิทธิ์ซื้อขายขึ้นกับ broker และผลตอบกลับจากคำสั่งจริง
+
+Sandbox account endpoints อาจมีข้อมูลไม่ครบหรือขึ้นกับ broker ให้ยืนยันผลอ่านบัญชีกับ broker และอย่าคิดยอดเงิน positions, executions, fees หรือ P&L ที่ไม่มีข้อมูลเป็นศูนย์
 
 ## ความปลอดภัยและ Algo Trading
 

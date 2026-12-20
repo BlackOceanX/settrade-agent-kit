@@ -150,11 +150,22 @@ def map_exception(exc: BaseException) -> SettradeError:
         return PermissionError(detail=raw, status_code=status_code)
     if status_code == 402:
         return InsufficientBalanceError(detail=raw, status_code=status_code)
-    if status_code in (400, 404, 422) or any(
+    if any(
         token in normalized_text
         for token in ("invalid order", "invalid symbol", "invalid price", "invalid volume", "bad request")
     ):
         return InvalidOrderError(detail=raw, status_code=status_code)
+    if status_code in (400, 422):
+        return InvalidOrderError(detail=raw, status_code=status_code)
+    if status_code == 404:
+        if "invalid account" in normalized_text or (
+            "account" in normalized_text and "not found" in normalized_text
+        ):
+            return ConfigurationError(detail=raw, status_code=status_code)
+        if "not found" in normalized_text and any(
+            label in normalized_text for label in ("order", "symbol")
+        ):
+            return InvalidOrderError(detail=raw, status_code=status_code)
     if status_code is not None and status_code >= 500:
         return NetworkError(detail=raw, status_code=status_code)
     if any(

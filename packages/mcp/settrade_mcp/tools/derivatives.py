@@ -24,6 +24,16 @@ def register_derivatives_tools(
 
         return run_tool(context, lambda: context.client.derivatives().get_portfolios())
 
+    def get_derivatives_orders() -> dict[str, Any]:
+        """List orders for the configured derivatives account."""
+
+        return run_tool(context, lambda: context.client.derivatives().get_orders())
+
+    def get_derivatives_trades() -> dict[str, Any]:
+        """Read broker-reported matched executions for the derivatives account."""
+
+        return run_tool(context, lambda: context.client.derivatives().get_trades())
+
     register_tool(
         server,
         name="get_derivatives_positions",
@@ -31,6 +41,25 @@ def register_derivatives_tools(
         description="Read positions from the configured Settrade derivatives account.",
         read_only=True,
         function=get_derivatives_positions,
+    )
+    register_tool(
+        server,
+        name="get_derivatives_orders",
+        title="Get derivatives orders",
+        description="Read orders returned by Settrade for the configured derivatives account.",
+        read_only=True,
+        function=get_derivatives_orders,
+    )
+    register_tool(
+        server,
+        name="get_derivatives_trades",
+        title="Get derivatives executions",
+        description=(
+            "Read matched derivatives trades returned by Settrade. Preserve broker "
+            "fields such as match amount, fees, and entry date when provided."
+        ),
+        read_only=True,
+        function=get_derivatives_trades,
     )
 
     if read_only:

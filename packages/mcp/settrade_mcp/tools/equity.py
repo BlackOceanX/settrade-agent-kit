@@ -29,6 +29,11 @@ def register_equity_tools(
 
         return run_tool(context, lambda: context.client.equity().get_portfolios())
 
+    def get_equity_trades() -> dict[str, Any]:
+        """Read broker-reported matched executions for the configured account."""
+
+        return run_tool(context, lambda: context.client.equity().get_trades())
+
     register_tool(
         server,
         name="get_equity_orders",
@@ -44,6 +49,18 @@ def register_equity_tools(
         description="Read holdings and portfolio valuation for the configured equity account.",
         read_only=True,
         function=get_equity_portfolio,
+    )
+    register_tool(
+        server,
+        name="get_equity_trades",
+        title="Get equity executions",
+        description=(
+            "Read matched equity trades returned by Settrade. Preserve broker fields "
+            "such as match amount, fees, and entry date when provided; an empty list "
+            "means no execution rows were returned for this request."
+        ),
+        read_only=True,
+        function=get_equity_trades,
     )
 
     if read_only:

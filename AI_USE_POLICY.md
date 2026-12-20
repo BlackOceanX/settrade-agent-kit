@@ -21,6 +21,7 @@ This policy applies to AI agents and automation that use Settrade Agent Kit tool
 ## Data and errors
 
 - Market data, order status, and account snapshots can be delayed, incomplete, or unavailable. State uncertainty and use the broker's official interface to verify important information.
+- A `get_account_snapshot` result can be partial and is read sequentially, not atomically. Do not treat absent balances, positions, executions, or fees as zero, and do not describe the result as reconciled P&L.
 - Preserve structured error codes. For rate limits, wait before reading again. For authentication or configuration errors, ask the account owner to correct the local configuration. Never repeat a failed write blindly.
 - MCP output is operational data, not investment advice, a guarantee of execution, or a promise of profit. Do not present technical indicators or portfolio summaries as certain predictions.
 

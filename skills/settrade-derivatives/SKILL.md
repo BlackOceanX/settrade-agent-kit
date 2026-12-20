@@ -5,7 +5,7 @@ description: Read derivatives positions or submit and cancel Settrade derivative
 
 # Settrade derivatives
 
-Use get_derivatives_positions to inspect the configured account. Order placement uses the locally stored PIN and submits directly to the broker.
+Use get_derivatives_positions, get_derivatives_orders and get_derivatives_trades to inspect the configured account. Order placement uses the locally stored PIN and submits directly to the broker.
 
 ## Order workflow
 

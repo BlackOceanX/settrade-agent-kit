@@ -67,9 +67,15 @@ class SettradeClient:
 
     @property
     def secrets(self) -> tuple[str, ...]:
-        """Credential values used to redact errors before returning them."""
+        """Credential and account identifiers redacted from tool errors."""
 
-        return (self.profile.app_id, self.profile.app_secret, self.profile.pin)
+        return (
+            self.profile.app_id,
+            self.profile.app_secret,
+            self.profile.pin,
+            self.profile.equity_account_no,
+            self.profile.derivatives_account_no,
+        )
 
     @property
     def initialized(self) -> bool:

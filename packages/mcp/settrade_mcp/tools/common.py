@@ -62,6 +62,7 @@ def run_tool(
     *,
     warning: str | None = None,
     already_executed: bool = False,
+    write_operation: bool = False,
 ) -> dict[str, Any]:
     """Return a uniform success/error envelope and never leak SDK exceptions."""
 
@@ -77,4 +78,8 @@ def run_tool(
         return response
     except Exception as exc:
         LOGGER.debug("MCP tool returned a mapped Settrade error")
-        return error_result(exc, secrets=context.client.secrets)
+        return error_result(
+            exc,
+            secrets=context.client.secrets,
+            write_operation=write_operation,
+        )

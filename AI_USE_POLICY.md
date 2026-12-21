@@ -4,11 +4,12 @@ This policy applies to AI agents and automation that use Settrade Agent Kit tool
 
 ## Trading authorization
 
-- Use `demo` and `--read-only` for setup, exploration, and analysis. Do not enable live writes unless the account owner explicitly asks for a specific broker action.
+- Setup, exploration, and analysis are read-only by default for both profiles. `--enable-trading` registers write tools; do not use it for live unless the account owner explicitly asks for a specific broker action.
 - Before calling a write tool, confirm the selected profile and the complete order details from the user's instruction: market, symbol, side or position, order type, price, volume, and validity. For cancellation, confirm the exact order identifier and symbol.
 - Never infer missing order details, create a strategy, or submit a trade because an AI model believes it is beneficial. Ask the user when an instruction is incomplete or ambiguous.
 - Do not run unattended trading loops or repeatedly submit orders. A tool warning is not a substitute for explicit user authorization.
 - Do not retry a write after a timeout, network error, or uncertain response. Check the order status first to determine whether the broker accepted it. The core client may retry once only after a confirmed expired session.
+- A write-tool error with `retryable: false` or `outcome_unknown: true` is not authorization to submit again. Reconcile broker orders and executions first, then request a fresh user decision if another write is needed.
 - Treat balances, positions, portfolio data, and order history as private financial information. Return them only to the account owner and do not post them publicly or send them to unrelated services.
 
 ## Credentials and logs

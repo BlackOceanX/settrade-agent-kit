@@ -57,7 +57,7 @@ class _RateLimiter:
 class SettradeClient:
     """Own one Settrade Investor, reuse its session and retry one expired call."""
 
-    def __init__(self, profile: SettradeProfile, *, read_only: bool = False) -> None:
+    def __init__(self, profile: SettradeProfile, *, read_only: bool = True) -> None:
         self.profile = profile
         self.read_only = read_only
         self._investor: Any = None
@@ -248,7 +248,7 @@ class SettradeClient:
         """Prevent write operations when the process was started read-only."""
 
         if self.read_only:
-            raise PermissionError("MCP นี้เริ่มด้วย --read-only จึงส่งคำสั่งไม่ได้")
+            raise PermissionError("MCP นี้เป็น read-only; ต้องเริ่มด้วย --enable-trading เพื่อส่งคำสั่ง")
         if not self.profile.pin:
             raise ConfigurationError("ต้องกำหนด PIN ใน profile ก่อนส่งคำสั่งซื้อขาย")
 

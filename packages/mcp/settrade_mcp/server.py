@@ -29,7 +29,7 @@ def create_server(
     client: SettradeClient,
     *,
     modules: Iterable[str] = AVAILABLE_MODULES,
-    read_only: bool = False,
+    read_only: bool = True,
 ) -> MCPServer:
     """Create an MCP server and register the selected tool groups."""
 
@@ -38,6 +38,8 @@ def create_server(
     if unknown:
         raise ValueError(f"unknown MCP modules: {', '.join(unknown)}")
 
+    # Never expose write tools when the underlying client refuses writes.
+    read_only = read_only or client.read_only
     server = MCPServer(name="settrade-agent-kit")
     context = ToolContext(
         client=client,

@@ -12,6 +12,7 @@ from typing import Any
 from settrade_core.exceptions import InvalidOrderError
 
 _SYMBOL = re.compile(r"^[A-Za-z0-9._-]{1,32}$")
+_ISO_DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 _SENSITIVE_KEYS = {
     "pin",
     "password",
@@ -47,6 +48,24 @@ def validate_volume(volume: int) -> int:
     if isinstance(volume, bool) or not isinstance(volume, int) or volume <= 0:
         raise InvalidOrderError("volume ต้องเป็นจำนวนเต็มบวก")
     return volume
+
+
+def validate_validity_date(validity_type: str, valid_till_date: str | None) -> str | None:
+    """Require a strict calendar date for GTD and reject dates on other types."""
+
+    if validity_type not in {"Day", "FOK", "IOC", "GTD", "GTC"}:
+        raise InvalidOrderError("validity_type ไม่รองรับ")
+    if validity_type != "GTD":
+        if valid_till_date is not None:
+            raise InvalidOrderError("valid_till_date ใช้ได้เฉพาะ validity_type=GTD")
+        return None
+    if not isinstance(valid_till_date, str) or not _ISO_DATE.fullmatch(valid_till_date):
+        raise InvalidOrderError("GTD ต้องระบุ valid_till_date รูปแบบ YYYY-MM-DD")
+    try:
+        date.fromisoformat(valid_till_date)
+    except ValueError as exc:
+        raise InvalidOrderError("valid_till_date ไม่ใช่วันที่จริง") from exc
+    return valid_till_date
 
 
 def _normalize_price_type(value: str) -> str | None:

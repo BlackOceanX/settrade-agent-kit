@@ -8,7 +8,7 @@ from mcp.server.mcpserver import MCPServer
 from settrade_core.exceptions import InvalidOrderError
 
 from .common import ORDER_WARNING, ToolContext, register_tool, run_tool
-from ..safety import validate_equity_order, validate_symbol, validate_volume
+from ..safety import validate_equity_order, validate_validity_date
 
 
 def register_equity_tools(
@@ -74,6 +74,7 @@ def register_equity_tools(
         price_type: str = "Limit",
         validity_type: str = "Day",
         trustee_id_type: str = "Local",
+        valid_till_date: str | None = None,
     ) -> dict[str, Any]:
         """WARNING: Submit an equity order to the selected Settrade account."""
 
@@ -88,8 +89,7 @@ def register_equity_tools(
                     price_type=price_type,
                 )
             )
-            if validity_type not in {"Day", "FOK", "IOC", "GTD", "GTC"}:
-                raise InvalidOrderError("validity_type ไม่รองรับ")
+            expiration_date = validate_validity_date(validity_type, valid_till_date)
             if trustee_id_type not in {"Local", "Foreign", "NVDR"}:
                 raise InvalidOrderError("trustee_id_type ต้องเป็น Local, Foreign หรือ NVDR")
             return context.client.equity().place_order(
@@ -100,10 +100,11 @@ def register_equity_tools(
                 price=price_value,
                 price_type=type_value,
                 validity_type=validity_type,
+                valid_till_date=expiration_date,
                 trustee_id_type=trustee_id_type,
             )
 
-        return run_tool(context, operation, warning=ORDER_WARNING)
+        return run_tool(context, operation, warning=ORDER_WARNING, write_operation=True)
 
     def cancel_equity_order(order_no: str) -> dict[str, Any]:
         """WARNING: Cancel an open equity order using the configured account PIN."""
@@ -118,7 +119,7 @@ def register_equity_tools(
                 pin=context.client.profile.pin,
             )
 
-        return run_tool(context, operation, warning=ORDER_WARNING)
+        return run_tool(context, operation, warning=ORDER_WARNING, write_operation=True)
 
     register_tool(
         server,
@@ -127,7 +128,8 @@ def register_equity_tools(
         description=(
             "WARNING: Submits an order to the selected demo or live equity account. "
             "Live orders can affect real money. Check symbol, side, price, volume, "
-            "profile and market status first. "
+            "profile and market status first. For GTD, valid_till_date is "
+            "required in YYYY-MM-DD format. "
             "The broker PIN is read from local config and is never an MCP argument."
         ),
         read_only=False,

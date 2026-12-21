@@ -8,9 +8,8 @@ import sys
 from collections.abc import Sequence
 
 from settrade_core.client import SettradeClient
-from settrade_core.config import ProfileName, load_profile
+from settrade_core.config import load_profile
 from settrade_core.error_handler import map_exception
-from settrade_core.exceptions import SettradeError
 
 from .server import AVAILABLE_MODULES, create_server
 
@@ -50,10 +49,16 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="MODULES",
         help="กลุ่ม tools: market,analytics,equity,derivatives,account,system หรือ all",
     )
-    parser.add_argument(
+    trading = parser.add_mutually_exclusive_group()
+    trading.add_argument(
         "--read-only",
         action="store_true",
-        help="ไม่ลงทะเบียน tools ที่ส่งหรือยกเลิกคำสั่ง",
+        help="ไม่ลงทะเบียน tools ที่ส่งหรือยกเลิกคำสั่ง (ค่าเริ่มต้น)",
+    )
+    trading.add_argument(
+        "--enable-trading",
+        action="store_true",
+        help="เปิด tools ส่ง/ยกเลิกคำสั่งอย่างชัดเจน รวมถึง profile live",
     )
     return parser
 
@@ -67,14 +72,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         format="%(asctime)s %(levelname)s %(name)s %(message)s",
     )
     args = build_parser().parse_args(argv)
+    read_only = not args.enable_trading
     try:
         profile = load_profile(args.profile)
-        client = SettradeClient(profile, read_only=args.read_only)
+        client = SettradeClient(profile, read_only=read_only)
         client.initialize(verify_account_access=True)
         server = create_server(
             client,
             modules=args.modules,
-            read_only=args.read_only,
+            read_only=read_only,
         )
         server.run(transport="stdio")
         return 0

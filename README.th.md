@@ -18,7 +18,7 @@ MCP Server, CLI และ Agent Skills สำหรับ Settrade Open API โ�
 - ตั้งค่า demo/live แยกกันใน ~/.settrade/config.toml
 - ใช้ Settrade Investor session ซ้ำระหว่าง tool calls และ re-login พร้อม retry หนึ่งครั้งเมื่อ session หมดอายุ
 - คืน structured error สำหรับข้อผิดพลาดจาก SDK, HTTP และ network
-- ปิด write tools ด้วย --read-only
+- เริ่มแบบ read-only ทั้ง demo และ live; ระบุ --enable-trading จึงจะเปิดเครื่องมือส่ง/ยกเลิกคำสั่ง
 - จำกัดคำขอใน process ไว้ต่ำกว่า default quota ของ SDK และเปิด SDK auto queue
 - ปิด SDK file logger เพื่อไม่เก็บ raw broker error ลงไฟล์
 - มี CLI สำหรับสร้างและตรวจ local config
@@ -110,7 +110,7 @@ Grok Build จะเริ่ม process เมื่อเชื่อมต่
 
 Grok Bot รองรับ local stdio process บน Bot cloud computer ให้เพิ่ม local stdio server ใน MCP configuration ของ Bot และติดตั้งแพ็กเกจพร้อมไฟล์ `~/.settrade/config.toml` ใน runtime นั้นด้วย ไฟล์ config บน laptop จะไม่ถูกส่งไปให้อัตโนมัติ รูปแบบการเริ่ม process ยังคงเป็น `settrade-mcp --profile demo --modules all --read-only`; อย่าใส่ credentials ใน MCP config, command line arguments หรือข้อความสนทนา ดูรายละเอียด transport ที่ [เอกสาร Grok Bot MCP](https://docs.grok.com/grok-bot/mcp)
 
-เมื่อเชื่อมต่อสำเร็จ เครื่องมืออ่านข้อมูลจะปรากฏตาม modules ที่เลือก หากใช้ --read-only จะไม่มี place_equity_order, cancel_equity_order, place_derivatives_order หรือ cancel_derivatives_order ใน tool list
+เมื่อเชื่อมต่อสำเร็จ เครื่องมืออ่านข้อมูลจะปรากฏตาม modules ที่เลือก เครื่องมือส่ง/ยกเลิกคำสั่งจะไม่ปรากฏตามค่าเริ่มต้น แม้เลือก `--profile live` ก็ตาม `--read-only` เป็นการระบุค่าเริ่มต้นอย่างชัดเจน ต้องใช้ `--enable-trading` จึงจะมี place_equity_order, cancel_equity_order, place_derivatives_order และ cancel_derivatives_order ใน tool list และใช้สอง flag นี้พร้อมกันไม่ได้
 
 ## MCP clients ที่รองรับ
 
@@ -126,16 +126,23 @@ stdio จะเริ่ม process บนเครื่องหรือ runt
 settrade-mcp --profile demo --modules market,analytics,account,system --read-only
 ~~~
 
-เปิด tools ทุกกลุ่มสำหรับ demo:
+เปิดเครื่องมืออ่านทุกกลุ่มสำหรับ demo (ค่าเริ่มต้น):
 
 ~~~powershell
 settrade-mcp --profile demo --modules all
 ~~~
 
-เลือก live โดยตั้งใจและเปิด tools ซื้อขาย:
+อ่านข้อมูลบัญชี live โดยไม่เปิดเครื่องมือซื้อขาย:
 
 ~~~powershell
 settrade-mcp --profile live --modules all
+~~~
+
+เปิดเครื่องมือส่งคำสั่งเมื่อเจ้าของบัญชีอนุญาตให้ซื้อขาย:
+
+~~~powershell
+settrade-mcp --profile demo --modules all --enable-trading
+settrade-mcp --profile live --modules all --enable-trading
 ~~~
 
 หรือเริ่ม MCP ผ่าน CLI หลัก:
@@ -169,6 +176,8 @@ SDK 2.3.0 เปลี่ยน numeric response fields บางรายกา
 
 เครื่องมือเขียนคำสั่งมีคำเตือนใน description และผลลัพธ์ แต่คำเตือน MCP เป็นเพียง hint สำหรับ client ให้ตรวจ profile, symbol, side, ราคา, จำนวน และสถานะบัญชีก่อนทุกครั้ง คำสั่งที่ส่งไป broker อาจเกิดผลทางการเงินจริง
 
+เมื่อเลือก `validity_type="GTD"` ในเครื่องมือส่งคำสั่งหุ้นหรืออนุพันธ์ ต้องระบุ `valid_till_date="YYYY-MM-DD"` ด้วย ระบบส่งวันที่นี้ไปยังพารามิเตอร์ equity `valid_till_date` หรือ derivatives `validity_date_condition` ของ SDK ถ้าเป็น validity ชนิดอื่นต้องไม่ใส่วันหมดอายุ โบรกเกอร์ยังเป็นผู้ตัดสินว่าวันที่และคำสั่งใช้ได้หรือไม่ และยังไม่ได้ยืนยันด้วยการส่งคำสั่งบัญชีจริง
+
 ## Error handling
 
 ทุก tool handler จับ exception จาก Settrade SDK, HTTP และ network แล้วคืนผลในรูปแบบ:
@@ -177,10 +186,11 @@ SDK 2.3.0 เปลี่ยน numeric response fields บางรายกา
 {
   "success": false,
   "error": {
-    "code": "SESSION_EXPIRED",
-    "message": "Session หมดอายุและระบบ re-login ไม่สำเร็จ กรุณาตรวจสอบการเชื่อมต่อแล้ว restart MCP",
+    "code": "NETWORK_ERROR",
+    "message": "ไม่ทราบว่าคำสั่งซื้อขายหรือยกเลิกสำเร็จหรือไม่ ตรวจสอบสถานะคำสั่งกับโบรกเกอร์ก่อนดำเนินการต่อ ห้ามส่งซ้ำอัตโนมัติ",
     "detail": "sanitized broker or SDK message",
-    "retryable": true
+    "retryable": false,
+    "outcome_unknown": true
   }
 }
 ~~~
@@ -188,17 +198,19 @@ SDK 2.3.0 เปลี่ยน numeric response fields บางรายกา
 | Code | Retryable | วิธีแก้ |
 |---|---:|---|
 | AUTH_FAILED | false | ตรวจ App ID, App Secret, App Code และสิทธิ์ของ credentials ใน config local |
-| SESSION_EXPIRED | true | server re-login และ retry คำสั่งหนึ่งครั้ง หากยังผิดพลาดให้ restart MCP และตรวจสถานะ order ก่อนสั่งซ้ำ |
-| RATE_LIMITED | true | รอให้ quota คืน แล้วลดจำนวนการเรียกซ้ำ |
+| SESSION_EXPIRED | เฉพาะอ่านข้อมูล | server re-login และ retry คำสั่งหนึ่งครั้ง หากยังผิดพลาดให้ restart MCP และตรวจสถานะ order ก่อนสั่งซ้ำ |
+| RATE_LIMITED | เฉพาะอ่านข้อมูล | รอให้ quota คืน แล้วลดจำนวนการเรียกซ้ำ |
 | INSUFFICIENT_BALANCE | false | ตรวจ cash, credit หรือ margin กับโบรกเกอร์ แล้วเปลี่ยนจำนวนคำสั่งตามความเหมาะสม |
 | INVALID_ORDER | false | ตรวจ symbol, side, volume, price, order type และ validity |
 | ORDER_REJECTED | false | อ่าน sanitized detail และตรวจข้อกำหนด risk ของโบรกเกอร์หรือตลาด |
 | PERMISSION_DENIED | false | ขอให้โบรกเกอร์ตรวจสิทธิ์ key, account และประเภทการซื้อขาย |
-| NETWORK_ERROR | true | ตรวจ internet และสถานะบริการ จากนั้นลองเรียกใหม่ |
+| NETWORK_ERROR | เฉพาะอ่านข้อมูล | ตรวจ internet หากเป็นคำสั่งซื้อขาย ผลลัพธ์อาจไม่แน่ชัด ต้องตรวจ orders และ executions จากโบรกเกอร์ก่อนดำเนินการต่อ |
 | CONFIG_ERROR | false | ใช้ settrade config validate และแก้ไฟล์ profile ที่เลือก |
 | UNKNOWN_ERROR | false | เก็บ code และ sanitized detail ไว้ตรวจสอบ ห้ามแนบ credentials |
 
 Error detail ถูกตัดความยาวและกรอง credential, account number ที่ตั้งไว้ รวมถึงคำอย่าง PIN, secret, token และ authorization ก่อนคืนผล เครื่องมือไม่ log raw error; log ระบุเฉพาะ error code ส่วน error ระดับ rate limit ใช้ warning และ auth/config ใช้ error
+
+Error จากเครื่องมือส่ง/ยกเลิกคำสั่งทุกตัวมี `retryable: false` แม้ error code เดียวกันจากเครื่องมืออ่านจะ retry ได้ กรณี `NETWORK_ERROR` หรือ `UNKNOWN_ERROR` จากการเขียนจะมี `outcome_unknown: true` ด้วย ห้ามสรุปว่าคำสั่งแรกถูกปฏิเสธเพียงเพราะไม่ได้รับคำตอบ
 
 ถ้า account endpoint ตอบ `Account not found` ระบบจะ map เป็น `CONFIG_ERROR`; ให้ตรวจ account number ใน config และสิทธิ์จาก broker ด้วยตนเอง ส่วน HTTP 404 อื่นจะไม่ถูกจัดเป็น `INVALID_ORDER` โดยอัตโนมัติ เว้นแต่ข้อความระบุปัญหา order หรือ field ของคำสั่ง
 
@@ -216,8 +228,8 @@ Sandbox account endpoints อาจมีข้อมูลไม่ครบห
 
 ## ความปลอดภัยและ Algo Trading
 
-- ใช้ --read-only ระหว่างพัฒนาและเมื่อให้ agent วิเคราะห์ข้อมูลเท่านั้น
-- profile live สามารถส่งคำสั่งจริงได้ อย่าเลือก live จนกว่าจะตรวจ account และ args ครบ
+- server เริ่มเป็น read-only ทั้ง demo และ live; ระบุ `--enable-trading` เฉพาะเมื่อจำเป็นต้องใช้เครื่องมือส่งคำสั่ง
+- profile live พร้อม `--enable-trading` สามารถส่งคำสั่งจริงได้ ตรวจ account และ args ให้ครบก่อนทุกคำสั่ง
 - PIN, App Secret และ App ID ไม่อยู่ใน tool schema หรือ tool result และ SDK file logging ถูกปิด
 - MCP ไม่ได้ sandbox host; ถ้า agent มี shell หรือ filesystem access ใน OS account/runtime เดียวกัน อาจอ่าน `~/.settrade/config.toml` ได้ ใช้ file permissions และ host access controls ที่จำกัดสิทธิ์
 - อย่าเพิ่ม secret ลง Git, shell command, prompt, screenshot, issue หรือ log ภายนอก
@@ -231,8 +243,8 @@ Sandbox account endpoints อาจมีข้อมูลไม่ครบห
 
 - `CI` ทำงานเมื่อ push เข้า `main`, เปิด pull request เข้า `main` หรือสั่ง `workflow_dispatch` โดย build package, ติดตั้ง wheel, ตรวจ dependencies, รัน unit tests และ compile source บน Python 3.11–3.13
 - `Release` ทำงานเมื่อ push tag ที่ขึ้นต้นด้วย `v` จากนั้น build wheel และ source distribution แล้วสร้าง GitHub pre-release พร้อมแนบไฟล์เหล่านั้น
-- เวอร์ชันใน `pyproject.toml` ต้องตรงกับ tag เช่น `0.1.0` ใช้ tag `v0.1.0`
-- Release แรกเป็น pre-release เพราะการตรวจใน CI ไม่ได้เชื่อมต่อหรือส่งคำสั่งไปยังบัญชี Settrade จริง
+- เวอร์ชันใน `pyproject.toml` ต้องตรงกับ tag เช่น `0.1.1` ใช้ tag `v0.1.1`
+- Release ยังเป็น pre-release เพราะการตรวจใน CI ไม่ได้เชื่อมต่อหรือส่งคำสั่งไปยังบัญชี Settrade จริง
 
 ## Security และคุณภาพ
 

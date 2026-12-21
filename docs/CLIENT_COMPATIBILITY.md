@@ -55,7 +55,7 @@ macOS/Linux: /Users/YOUR_NAME/project/.venv/bin/settrade-mcp
 ["--profile", "demo", "--modules", "all", "--read-only"]
 ```
 
-ถ้าจะเปิด order tools ให้เอา `--read-only` ออกและเลือก `--profile live` เฉพาะเมื่อผู้ใช้ตรวจ account, symbol, side, price, volume และความเสี่ยงแล้วเท่านั้น
+ถ้าจะเปิด order tools ต้องระบุ `--enable-trading` ชัดเจน (ใช้พร้อม `--read-only` ไม่ได้) การเลือก `--profile live` อย่างเดียวยังเป็น read-only ก่อนส่งคำสั่งจริงต้องให้ผู้ใช้ตรวจ account, symbol, side, price, volume และความเสี่ยงทุกครั้ง
 
 ## Claude Code
 

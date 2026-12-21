@@ -194,12 +194,19 @@ def error_result(
     exc: BaseException,
     *,
     secrets: Iterable[str] = (),
+    write_operation: bool = False,
 ) -> dict[str, Any]:
-    """Return the stable structured error shape required by MCP tools."""
+    """Return a structured error; never invite blind retries of broker writes."""
 
     mapped = map_exception(exc)
     detail = sanitize_detail(mapped.detail or str(exc), secrets)
     message = PUBLIC_MESSAGES.get(mapped.code, PUBLIC_MESSAGES["UNKNOWN_ERROR"])
+    outcome_unknown = write_operation and mapped.code in {"NETWORK_ERROR", "UNKNOWN_ERROR"}
+    if outcome_unknown:
+        message = (
+            "ไม่ทราบว่าคำสั่งซื้อขายหรือยกเลิกสำเร็จหรือไม่ "
+            "ตรวจสอบสถานะคำสั่งกับโบรกเกอร์ก่อนดำเนินการต่อ ห้ามส่งซ้ำอัตโนมัติ"
+        )
 
     log = LOGGER.warning if mapped.code == "RATE_LIMITED" else LOGGER.error
     log("Settrade operation failed code=%s", mapped.code)
@@ -207,8 +214,10 @@ def error_result(
     error: dict[str, Any] = {
         "code": mapped.code,
         "message": message,
-        "retryable": mapped.retryable,
+        "retryable": mapped.retryable and not write_operation,
     }
+    if outcome_unknown:
+        error["outcome_unknown"] = True
     if detail:
         error["detail"] = detail
     return {"success": False, "error": error}

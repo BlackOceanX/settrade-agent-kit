@@ -18,7 +18,7 @@ The server is designed to run as a local process over stdio. It supports two pro
 - Separate demo and live profiles in `~/.settrade/config.toml`
 - Reuse of the Settrade Investor session, with one automatic re-login and retry after session expiry
 - Structured errors for SDK, HTTP, and network failures
-- `--read-only` mode that does not register order-write tools
+- Read-only by default for both profiles; `--enable-trading` explicitly registers order-write tools
 - Per-process rate limiting and the SDK auto queue
 - SDK file logging disabled to avoid persisting raw broker errors
 - CLI commands to initialize and validate local config
@@ -110,7 +110,7 @@ Grok Build starts the process when the MCP connection is opened and communicates
 
 Grok Bot can run a local stdio process on its Bot cloud computer. Install the package and place `~/.settrade/config.toml` in that runtime; your laptop config is not copied there automatically. Use a command such as `settrade-mcp --profile demo --modules all --read-only`. Do not put credentials in MCP config, command-line arguments, or chat messages. See the [Grok Bot MCP documentation](https://docs.grok.com/grok-bot/mcp).
 
-When connected, the selected modules determine which tools appear. With `--read-only`, `place_equity_order`, `cancel_equity_order`, `place_derivatives_order`, and `cancel_derivatives_order` are not registered.
+When connected, the selected modules determine which tools appear. Order-write tools are absent by default, including with `--profile live`. `--read-only` explicitly selects this default. Only `--enable-trading` registers `place_equity_order`, `cancel_equity_order`, `place_derivatives_order`, and `cancel_derivatives_order`. The two flags cannot be combined.
 
 ## MCP client compatibility
 
@@ -126,16 +126,23 @@ Start a read-only server with market, analytics, account, and local connector st
 settrade-mcp --profile demo --modules market,analytics,account,system --read-only
 ```
 
-Enable all modules for demo:
+Enable all modules for demo reads (the default):
 
 ```powershell
 settrade-mcp --profile demo --modules all
 ```
 
-Select live explicitly to enable order tools:
+Read a live account without order tools:
 
 ```powershell
 settrade-mcp --profile live --modules all
+```
+
+Enable order tools only when the account owner has authorized trading:
+
+```powershell
+settrade-mcp --profile demo --modules all --enable-trading
+settrade-mcp --profile live --modules all --enable-trading
 ```
 
 You can also start MCP through the main CLI:
@@ -169,6 +176,8 @@ Calendar data such as `is_trading_day`, `next_trading_day`, `market_holidays`, `
 
 Order-write tools include warnings in their descriptions and results. MCP warnings are hints for the client; review the profile, symbol, side, price, volume, and account state before every order. An order sent to a live broker account can have real financial consequences.
 
+For either order placement tool, `validity_type="GTD"` requires `valid_till_date="YYYY-MM-DD"`. The date is passed to the SDK's equity `valid_till_date` or derivatives `validity_date_condition` field. Other validity types must omit the date. The broker still decides whether the selected date and order are permitted; this has not been verified by placing a live order.
+
 ## Error handling
 
 Every tool handler catches Settrade SDK, HTTP, and network exceptions and returns a structured result:
@@ -177,10 +186,11 @@ Every tool handler catches Settrade SDK, HTTP, and network exceptions and return
 {
   "success": false,
   "error": {
-    "code": "SESSION_EXPIRED",
-    "message": "Session expired and automatic re-login failed. Check connectivity and restart MCP.",
+    "code": "NETWORK_ERROR",
+    "message": "ไม่ทราบว่าคำสั่งซื้อขายหรือยกเลิกสำเร็จหรือไม่ ตรวจสอบสถานะคำสั่งกับโบรกเกอร์ก่อนดำเนินการต่อ ห้ามส่งซ้ำอัตโนมัติ",
     "detail": "sanitized broker or SDK message",
-    "retryable": true
+    "retryable": false,
+    "outcome_unknown": true
   }
 }
 ```
@@ -188,17 +198,19 @@ Every tool handler catches Settrade SDK, HTTP, and network exceptions and return
 | Code | Retryable | What to do |
 |---|---:|---|
 | `AUTH_FAILED` | No | Check App ID, App Secret, App Code, and credential entitlements in the local config. |
-| `SESSION_EXPIRED` | Yes | The server re-logs in and retries once. If it still fails, restart MCP and check order status before resubmitting an order. |
-| `RATE_LIMITED` | Yes | Wait for quota to recover and reduce repeated calls. |
+| `SESSION_EXPIRED` | Reads only | The server re-logs in and retries once. If it still fails, restart MCP and check order status before resubmitting an order. |
+| `RATE_LIMITED` | Reads only | Wait for quota to recover and reduce repeated calls. |
 | `INSUFFICIENT_BALANCE` | No | Check cash, credit, or margin with your broker and adjust the order if appropriate. |
 | `INVALID_ORDER` | No | Check symbol, side, volume, price, order type, and validity. |
 | `ORDER_REJECTED` | No | Review sanitized detail and the broker or market risk rules. |
 | `PERMISSION_DENIED` | No | Ask the broker to check key, account, and trading entitlements. |
-| `NETWORK_ERROR` | Yes | Check connectivity and service availability, then retry. |
+| `NETWORK_ERROR` | Reads only | Check connectivity. For writes, the outcome may be unknown: inspect broker orders and executions before taking any further action. |
 | `CONFIG_ERROR` | No | Run `settrade config validate` and correct the selected local profile. |
 | `UNKNOWN_ERROR` | No | Record the stable code and sanitized detail. Never attach credentials. |
 
 Error details are length-limited and scrub credential terms, configured account numbers, and common terms such as PIN, secret, token, and authorization. Raw errors are not logged; logs include only the error code. Rate-limit errors are logged as warnings, while authentication and configuration failures are logged as errors.
+
+Every write-tool error has `retryable: false`, even when a read error with the same code is retryable. `NETWORK_ERROR` and `UNKNOWN_ERROR` on writes also include `outcome_unknown: true`. An AI must not interpret either result as proof that the broker rejected the first order.
 
 If an account endpoint returns `Account not found`, the connector maps it to `CONFIG_ERROR`; verify the configured account number and broker entitlement locally. Other HTTP 404 responses are not automatically labelled as invalid orders unless their message identifies an order or order field problem.
 
@@ -216,8 +228,8 @@ Sandbox account endpoints may be incomplete or broker-specific. Validate account
 
 ## Security and algo trading
 
-- Use `--read-only` while developing and when agents only need to analyze data.
-- A live profile can submit real orders. Select live only when the account and order arguments have been reviewed.
+- The server starts read-only for demo and live; use `--enable-trading` only when order tools are needed.
+- A live profile with `--enable-trading` can submit real orders. Review the account and all order arguments before each write.
 - PIN, App Secret, and App ID are not in tool schemas or results, and SDK file logging is disabled.
 - MCP does not sandbox its host. An agent with shell or filesystem access in the same OS account or runtime may be able to read `~/.settrade/config.toml`; use file permissions and host access controls.
 - Never add secrets to Git, shell commands, prompts, screenshots, public issues, or external logs.
@@ -231,8 +243,8 @@ See the [AI Use Policy](AI_USE_POLICY.md) for agent-specific guidance.
 
 - `CI` runs on pushes to `main`, pull requests to `main`, and `workflow_dispatch`. It builds the package, installs the wheel, checks dependencies, runs unit tests, and compiles source on Python 3.11–3.13.
 - `Release` runs when a tag beginning with `v` is pushed. It builds a wheel and source distribution, then creates a GitHub pre-release with those files attached.
-- The version in `pyproject.toml` must match the tag; for example, version `0.1.0` uses tag `v0.1.0`.
-- The first release is a pre-release because CI does not connect to or submit orders to a Settrade account.
+- The version in `pyproject.toml` must match the tag; for example, version `0.1.1` uses tag `v0.1.1`.
+- Releases are marked as pre-releases because CI does not connect to or submit orders to a Settrade account.
 
 ## Security and quality
 

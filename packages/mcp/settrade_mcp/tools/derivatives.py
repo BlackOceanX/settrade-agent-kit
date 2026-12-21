@@ -8,7 +8,7 @@ from mcp.server.mcpserver import MCPServer
 from settrade_core.exceptions import InvalidOrderError
 
 from .common import ORDER_WARNING, ToolContext, register_tool, run_tool
-from ..safety import validate_derivatives_order
+from ..safety import validate_derivatives_order, validate_validity_date
 
 
 def register_derivatives_tools(
@@ -73,6 +73,7 @@ def register_derivatives_tools(
         price: float,
         price_type: str = "Limit",
         validity_type: str = "Day",
+        valid_till_date: str | None = None,
     ) -> dict[str, Any]:
         """WARNING: Submit a derivatives order to the selected Settrade account."""
 
@@ -88,8 +89,7 @@ def register_derivatives_tools(
                     price_type=price_type,
                 )
             )
-            if validity_type not in {"Day", "FOK", "IOC", "GTD", "GTC"}:
-                raise InvalidOrderError("validity_type ไม่รองรับ")
+            expiration_date = validate_validity_date(validity_type, valid_till_date)
             return context.client.derivatives().place_order(
                 pin=context.client.profile.pin,
                 symbol=symbol_value,
@@ -99,9 +99,10 @@ def register_derivatives_tools(
                 price=price_value,
                 price_type=type_value,
                 validity_type=validity_type,
+                validity_date_condition=expiration_date,
             )
 
-        return run_tool(context, operation, warning=ORDER_WARNING)
+        return run_tool(context, operation, warning=ORDER_WARNING, write_operation=True)
 
     def cancel_derivatives_order(order_no: int) -> dict[str, Any]:
         """WARNING: Cancel an open derivatives order using the configured PIN."""
@@ -115,7 +116,7 @@ def register_derivatives_tools(
                 pin=context.client.profile.pin,
             )
 
-        return run_tool(context, operation, warning=ORDER_WARNING)
+        return run_tool(context, operation, warning=ORDER_WARNING, write_operation=True)
 
     register_tool(
         server,
@@ -125,7 +126,8 @@ def register_derivatives_tools(
             "WARNING: Submits a derivatives order to the selected demo or live account. "
             "Live orders can affect real money. "
             "Check symbol, Long/Short side, Open/Close/Auto position, price, volume, "
-            "profile and margin. The broker PIN is read from local config."
+            "profile and margin. For GTD, valid_till_date is required in "
+            "YYYY-MM-DD format. The broker PIN is read from local config."
         ),
         read_only=False,
         function=place_derivatives_order,

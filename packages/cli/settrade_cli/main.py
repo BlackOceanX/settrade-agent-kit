@@ -41,7 +41,9 @@ def build_parser() -> argparse.ArgumentParser:
         default="all",
         help="market,analytics,equity,derivatives,account,system หรือ all",
     )
-    mcp_parser.add_argument("--read-only", action="store_true")
+    trading = mcp_parser.add_mutually_exclusive_group()
+    trading.add_argument("--read-only", action="store_true")
+    trading.add_argument("--enable-trading", action="store_true")
     return parser
 
 
@@ -79,6 +81,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                     "--modules",
                     args.modules,
                     *(["--read-only"] if args.read_only else []),
+                    *(["--enable-trading"] if args.enable_trading else []),
                 ]
             )
         parser.error("คำสั่ง CLI ไม่ถูกต้อง")

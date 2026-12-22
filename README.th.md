@@ -254,10 +254,6 @@ Sandbox account endpoints อาจมีข้อมูลไม่ครบห
 - CodeQL ใช้ default setup ของ GitHub สแกน Python บน public repository
 - เปิด GitHub secret scanning และ private vulnerability reporting สำหรับ public repository แล้ว
 - [SECURITY.md](SECURITY.md) ระบุวิธีรายงานช่องโหว่; ห้ามใส่ credentials, PIN หรือข้อมูลบัญชีใน issue สาธารณะ
-- ตัวเลือก AI Scan และ Agentic Autofix ใน GitHub settings ใช้ AI credits จึงไม่ได้เปิดเป็นค่าเริ่มต้น
-- ไม่เปิด repository-level push protection เพราะ GitHub ระบุว่าต้องใช้ GitHub Secret Protection ซึ่งเป็นฟีเจอร์แบบมีค่าใช้จ่าย
-
-ตรวจสอบและเปลี่ยนสถานะการป้องกันของ repository ได้ที่ [GitHub Security and analysis settings](https://github.com/BlackOceanX/settrade-agent-kit/settings/security_analysis) ฟีเจอร์ที่ต้องใช้ GitHub Advanced Security/Secret Protection แบบชำระเงินจะไม่เปิดใช้
 
 ## โครงสร้าง
 

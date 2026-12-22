@@ -253,10 +253,6 @@ See the [AI Use Policy](AI_USE_POLICY.md) for agent-specific guidance.
 - The dependency graph, Dependabot alerts, and Dependabot security updates are enabled. Dependabot checks Python packages and GitHub Actions weekly and opens patch PRs for vulnerable dependencies.
 - CodeQL uses GitHub's default setup to scan Python in this public repository.
 - GitHub secret scanning and private vulnerability reporting are enabled for the public repository.
-- GitHub AI Scan and Agentic Autofix are not enabled by default because they use GitHub AI credits.
-- Repository-level push protection is not enabled because GitHub identifies it as a paid GitHub Secret Protection feature.
-
-Review repository settings at [GitHub Security and analysis](https://github.com/BlackOceanX/settrade-agent-kit/settings/security_analysis). Paid GitHub Advanced Security or Secret Protection features are not enabled.
 
 ## Project structure
 
